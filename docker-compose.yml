@@ -1,0 +1,362 @@
+version: '3.8'
+
+services:
+  # Frontend
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    networks:
+      - bookstore-network
+    depends_on:
+      - api-gateway
+
+  # API Gateway
+  api-gateway:
+    build: ./api-gateway
+    ports:
+      - "8000:8000"
+    networks:
+      - bookstore-network
+    depends_on:
+      - customer-service
+      - staff-service
+      - manager-service
+      - book-service
+      - catalog-service
+      - cart-service
+      - order-service
+      - pay-service
+      - ship-service
+      - comment-rate-service
+      - recommender-ai-service
+
+  # Customer Service
+  customer-service:
+    build: ./customer-service
+    ports:
+      - "8001:8001"
+    environment:
+      - DB_NAME=customer_db
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - DB_HOST=customer-db
+      - DB_PORT=5432
+      - CART_SERVICE_URL=http://cart-service:8006
+    depends_on:
+      - customer-db
+    networks:
+      - bookstore-network
+
+  customer-db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=customer_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - customer-data:/var/lib/postgresql/data
+    networks:
+      - bookstore-network
+
+  # Staff Service
+  staff-service:
+    build: ./staff-service
+    ports:
+      - "8002:8002"
+    environment:
+      - DB_NAME=staff_db
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - DB_HOST=staff-db
+      - DB_PORT=5432
+      - BOOK_SERVICE_URL=http://book-service:8004
+    depends_on:
+      - staff-db
+    networks:
+      - bookstore-network
+
+  staff-db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=staff_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - staff-data:/var/lib/postgresql/data
+    networks:
+      - bookstore-network
+
+  # Manager Service
+  manager-service:
+    build: ./manager-service
+    ports:
+      - "8003:8003"
+    environment:
+      - DB_NAME=manager_db
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - DB_HOST=manager-db
+      - DB_PORT=5432
+    depends_on:
+      - manager-db
+    networks:
+      - bookstore-network
+
+  manager-db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=manager_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - manager-data:/var/lib/postgresql/data
+    networks:
+      - bookstore-network
+
+  # Book Service
+  book-service:
+    build: ./book-service
+    ports:
+      - "8004:8004"
+    environment:
+      - DB_NAME=book_db
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - DB_HOST=book-db
+      - DB_PORT=5432
+    depends_on:
+      - book-db
+    networks:
+      - bookstore-network
+
+  book-db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=book_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - book-data:/var/lib/postgresql/data
+    networks:
+      - bookstore-network
+
+  # Catalog Service
+  catalog-service:
+    build: ./catalog-service
+    ports:
+      - "8005:8005"
+    environment:
+      - DB_NAME=catalog_db
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - DB_HOST=catalog-db
+      - DB_PORT=5432
+      - BOOK_SERVICE_URL=http://book-service:8004
+    depends_on:
+      - catalog-db
+      - book-service
+    networks:
+      - bookstore-network
+
+  catalog-db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=catalog_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - catalog-data:/var/lib/postgresql/data
+    networks:
+      - bookstore-network
+
+  # Cart Service
+  cart-service:
+    build: ./cart-service
+    ports:
+      - "8006:8006"
+    environment:
+      - DB_NAME=cart_db
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - DB_HOST=cart-db
+      - DB_PORT=5432
+      - BOOK_SERVICE_URL=http://book-service:8004
+    depends_on:
+      - cart-db
+      - book-service
+    networks:
+      - bookstore-network
+
+  cart-db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=cart_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - cart-data:/var/lib/postgresql/data
+    networks:
+      - bookstore-network
+
+  # Order Service
+  order-service:
+    build: ./order-service
+    ports:
+      - "8007:8007"
+    environment:
+      - DB_NAME=order_db
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - DB_HOST=order-db
+      - DB_PORT=5432
+      - CART_SERVICE_URL=http://cart-service:8006
+      - PAY_SERVICE_URL=http://pay-service:8008
+      - SHIP_SERVICE_URL=http://ship-service:8009
+    depends_on:
+      - order-db
+      - cart-service
+      - pay-service
+      - ship-service
+    networks:
+      - bookstore-network
+
+  order-db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=order_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - order-data:/var/lib/postgresql/data
+    networks:
+      - bookstore-network
+
+  # Payment Service
+  pay-service:
+    build: ./pay-service
+    ports:
+      - "8008:8008"
+    environment:
+      - DB_NAME=pay_db
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - DB_HOST=pay-db
+      - DB_PORT=5432
+    depends_on:
+      - pay-db
+    networks:
+      - bookstore-network
+
+  pay-db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=pay_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - pay-data:/var/lib/postgresql/data
+    networks:
+      - bookstore-network
+
+  # Shipping Service
+  ship-service:
+    build: ./ship-service
+    ports:
+      - "8009:8009"
+    environment:
+      - DB_NAME=ship_db
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - DB_HOST=ship-db
+      - DB_PORT=5432
+    depends_on:
+      - ship-db
+    networks:
+      - bookstore-network
+
+  ship-db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=ship_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - ship-data:/var/lib/postgresql/data
+    networks:
+      - bookstore-network
+
+  # Comment-Rate Service
+  comment-rate-service:
+    build: ./comment-rate-service
+    ports:
+      - "8010:8010"
+    environment:
+      - DB_NAME=rating_db
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - DB_HOST=rating-db
+      - DB_PORT=5432
+    depends_on:
+      - rating-db
+    networks:
+      - bookstore-network
+
+  rating-db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=rating_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - rating-data:/var/lib/postgresql/data
+    networks:
+      - bookstore-network
+
+  # Recommender AI Service
+  recommender-ai-service:
+    build: ./recommender-ai-service
+    ports:
+      - "8011:8011"
+    environment:
+      - DB_NAME=recommender_db
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - DB_HOST=recommender-db
+      - DB_PORT=5432
+      - BOOK_SERVICE_URL=http://book-service:8004
+      - ORDER_SERVICE_URL=http://order-service:8007
+      - RATING_SERVICE_URL=http://comment-rate-service:8010
+    depends_on:
+      - recommender-db
+      - book-service
+    networks:
+      - bookstore-network
+
+  recommender-db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=recommender_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - recommender-data:/var/lib/postgresql/data
+    networks:
+      - bookstore-network
+
+networks:
+  bookstore-network:
+    driver: bridge
+
+volumes:
+  customer-data:
+  staff-data:
+  manager-data:
+  book-data:
+  catalog-data:
+  cart-data:
+  order-data:
+  pay-data:
+  ship-data:
+  rating-data:
+  recommender-data:
