@@ -480,9 +480,6 @@ async function addToCart(bookId) {
         return;
     }
 
-    const book = allBooks.find(b => b.id === bookId);
-    if (!book) return;
-
     try {
         // Add to backend cart
         const response = await fetch(`http://localhost:8006/api/items/`, {
@@ -501,15 +498,8 @@ async function addToCart(bookId) {
             throw new Error('Failed to add to cart');
         }
 
-        // Update frontend cart
-        const existingItem = currentCart.find(item => item.book.id === bookId);
-        if (existingItem) {
-            existingItem.quantity += 1;
-        } else {
-            currentCart.push({ book, quantity: 1 });
-        }
-
-        updateCartCount();
+        // Always refresh from backend to avoid frontend/backend mismatch.
+        await loadCart();
         showNotification('Đã thêm vào giỏ hàng', 'success');
     } catch (error) {
         console.error('Add to cart error:', error);
@@ -522,10 +512,48 @@ function updateCartCount() {
     document.getElementById('cart-count').textContent = count;
 }
 
-function loadCart() {
+async function loadCart() {
     const cartItems = document.getElementById('cart-items');
     const cartEmpty = document.getElementById('cart-empty');
     const cartSummary = document.getElementById('cart-summary');
+
+    if (!currentUser) {
+        currentCart = [];
+        updateCartCount();
+        cartEmpty.style.display = 'block';
+        cartItems.innerHTML = '';
+        cartSummary.style.display = 'none';
+        return;
+    }
+
+    try {
+        const response = await fetch(`http://localhost:8006/api/carts/customer/${currentUser.id}/`);
+        if (response.ok) {
+            const cartData = await response.json();
+            currentCart = (cartData.items || []).map(item => {
+                const matchedBook = allBooks.find(book => book.id === item.book_id) || {};
+                return {
+                    id: item.id,
+                    book_id: item.book_id,
+                    quantity: item.quantity,
+                    price: parseFloat(item.price),
+                    subtotal: parseFloat(item.subtotal),
+                    book: {
+                        id: item.book_id,
+                        title: matchedBook.title || `Sách ID #${item.book_id}`,
+                        price: matchedBook.price !== undefined ? parseFloat(matchedBook.price) : parseFloat(item.price)
+                    }
+                };
+            });
+        } else {
+            currentCart = [];
+        }
+    } catch (error) {
+        console.error('Load cart error:', error);
+        currentCart = [];
+    }
+
+    updateCartCount();
 
     if (currentCart.length === 0) {
         cartEmpty.style.display = 'block';
@@ -564,20 +592,57 @@ function loadCart() {
 }
 
 function updateQuantity(index, change) {
-    currentCart[index].quantity += change;
-    if (currentCart[index].quantity <= 0) {
+    if (!currentCart[index]) return;
+
+    const nextQuantity = currentCart[index].quantity + change;
+    if (nextQuantity <= 0) {
         removeFromCart(index);
-    } else {
-        loadCart();
-        updateCartCount();
+        return;
+    }
+
+    updateCartItemQuantity(currentCart[index].id, nextQuantity);
+}
+
+async function updateCartItemQuantity(itemId, quantity) {
+    try {
+        const response = await fetch(`http://localhost:8006/api/items/${itemId}/`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ quantity })
+        });
+
+        if (!response.ok) {
+            throw new Error('Failed to update cart item');
+        }
+
+        await loadCart();
+    } catch (error) {
+        console.error('Update cart item error:', error);
+        showNotification('Không thể cập nhật giỏ hàng', 'error');
     }
 }
 
-function removeFromCart(index) {
-    currentCart.splice(index, 1);
-    loadCart();
-    updateCartCount();
-    showNotification('Đã xóa khỏi giỏ hàng', 'info');
+async function removeFromCart(index) {
+    if (!currentCart[index]) return;
+
+    try {
+        const itemId = currentCart[index].id;
+        const response = await fetch(`http://localhost:8006/api/items/${itemId}/remove/`, {
+            method: 'DELETE'
+        });
+
+        if (!response.ok) {
+            throw new Error('Failed to remove cart item');
+        }
+
+        await loadCart();
+        showNotification('Đã xóa khỏi giỏ hàng', 'info');
+    } catch (error) {
+        console.error('Remove from cart error:', error);
+        showNotification('Không thể xóa sản phẩm khỏi giỏ hàng', 'error');
+    }
 }
 
 function openCheckoutModal() {

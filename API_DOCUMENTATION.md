@@ -1,603 +1,168 @@
-# BookStore Microservices - API Documentation
+# API Documentation - Hệ thống BookStore Microservices
 
-## Base URLs
+Hệ thống Bookstore được xây dựng theo kiến trúc Microservices, trong đó mỗi dịch vụ phụ trách một domain riêng và giao tiếp với nhau thông qua REST API.
 
-### Through API Gateway (Recommended)
-- **Base URL:** `http://localhost:8000/api/`
-- **Example:** `http://localhost:8000/api/books/`
-
-### Direct Service Access
-- **Customer Service:** `http://localhost:8001/api/`
-- **Staff Service:** `http://localhost:8002/api/`
-- **Manager Service:** `http://localhost:8003/api/`
-- **Book Service:** `http://localhost:8004/api/`
-- **Catalog Service:** `http://localhost:8005/api/`
-- **Cart Service:** `http://localhost:8006/api/`
-- **Order Service:** `http://localhost:8007/api/`
-- **Payment Service:** `http://localhost:8008/api/`
-- **Shipping Service:** `http://localhost:8009/api/`
-- **Rating Service:** `http://localhost:8010/api/`
-- **Recommender Service:** `http://localhost:8011/api/`
-
-## 🚀 Quick Start Guide - Staff Add Books via Postman
-
-### Step 1: Register Staff Account
-
-**Request:**
-```
-POST http://localhost:8002/api/staff/
-Content-Type: application/json
-
-{
-    "email": "staff@bookstore.com",
-    "password": "staff123",
-    "first_name": "Jane",
-    "last_name": "Manager",
-    "phone": "0123456789",
-    "role": "staff"
-}
-```
-
-**Response:**
-```json
-{
-    "id": 1,
-    "email": "staff@bookstore.com",
-    "first_name": "Jane",
-    "last_name": "Manager",
-    "phone": "0123456789",
-    "role": "staff",
-    "is_active": true,
-    "created_at": "2026-03-10T08:00:00Z"
-}
-```
-
-### Step 2: Staff Login (Optional - for verification)
-
-**Request:**
-```
-POST http://localhost:8002/api/staff/login/
-Content-Type: application/json
-
-{
-    "email": "staff@bookstore.com",
-    "password": "staff123"
-}
-```
-
-**Response:**
-```json
-{
-    "message": "Login successful",
-    "staff_id": 1,
-    "email": "staff@bookstore.com",
-    "first_name": "Jane",
-    "last_name": "Manager",
-    "role": "staff"
-}
-```
-
-### Step 3: Create Books (Use staff_id from registration)
-
-**Request:**
-```
-POST http://localhost:8004/api/books/
-Content-Type: application/json
-
-{
-    "title": "Python Programming",
-    "author": "John Smith",
-    "isbn": "9781234567890",
-    "description": "Learn Python from scratch",
-    "price": 299000,
-    "stock_quantity": 50,
-    "category": "Programming",
-    "created_by": 1
-}
-```
-
-**Response:**
-```json
-{
-    "id": 1,
-    "title": "Python Programming",
-    "author": "John Smith",
-    "isbn": "9781234567890",
-    "description": "Learn Python from scratch",
-    "price": 299000,
-    "stock_quantity": 50,
-    "category": "Programming",
-    "is_available": true,
-    "created_by": 1,
-    "created_at": "2026-03-10T08:05:00Z"
-}
-```
-
-### Step 4: Create More Books
-
-**Request:**
-```
-POST http://localhost:8004/api/books/
-Content-Type: application/json
-
-{
-    "title": "Clean Code",
-    "author": "Robert C. Martin",
-    "isbn": "9780132350884",
-    "description": "A Handbook of Agile Software Craftsmanship",
-    "price": 450000,
-    "stock_quantity": 30,
-    "category": "Programming",
-    "created_by": 1
-}
-```
-
-**More Example Books:**
-```
-POST http://localhost:8004/api/books/
-Content-Type: application/json
-
-{
-    "title": "Đắc Nhân Tâm",
-    "author": "Dale Carnegie",
-    "isbn": "9788935235564",
-    "description": "Cuốn sách về nghệ thuật giao tiếp và ứng xử",
-    "price": 85000,
-    "stock_quantity": 100,
-    "category": "Kỹ năng sống",
-    "created_by": 1
-}
-```
-
-```
-POST http://localhost:8004/api/books/
-Content-Type: application/json
-
-{
-    "title": "Sapiens: Lược sử loài người",
-    "author": "Yuval Noah Harari",
-    "isbn": "9786041134249",
-    "description": "Từ khi xuất hiện đến nay, loài người đã trải qua những thay đổi như thế nào?",
-    "price": 189000,
-    "stock_quantity": 45,
-    "category": "Lịch sử",
-    "created_by": 1
-}
-```
+- **Base URL (local):** `http://localhost:<port>`
+- **Content-Type mặc định:** `application/json`
 
 ---
 
-## Service Endpoints
+## 1. API Gateway (Port 8000)
 
-### 1. Customer Service (Port 8001)
+API Gateway đóng vai trò entry point duy nhất cho toàn bộ hệ thống. Gateway chịu trách nhiệm xử lý session, xác thực người dùng và chuyển tiếp request đến các microservice phía sau.
 
-#### Register Customer
-**Full URL:** `http://localhost:8001/api/customers/`
+**Authentication:**
+- **GET /login/** : Hiển thị trang đăng nhập.
+- **POST /login/** : Đăng nhập bằng email và password. Tạo session với customer_id, customer_name, jwt_token và user_role, sau đó redirect về trang chủ.
+- **GET /register/** : Hiển thị trang đăng ký.
+- **POST /register/** : Đăng ký tài khoản mới. Gateway gọi Customer Service tạo customer và gọi Auth Service đăng ký xác thực.
+- **GET /logout/** : Xóa session và chuyển về trang đăng nhập.
 
-**Request:**
-```
-POST http://localhost:8001/api/customers/
+**Shop APIs:**
+- **GET /** : Trang chủ hiển thị danh sách sách từ Book Service.
+- **POST /add-to-cart/{book_id}/** : Thêm sách vào giỏ hàng.
+- **GET /cart/** : Hiển thị giỏ hàng của người dùng.
+- **POST /checkout/** : Đặt hàng, gọi Order Service kích hoạt Saga transaction và xóa giỏ hàng sau khi thành công.
+- **GET /my-orders/** : Hiển thị lịch sử đơn hàng.
+- **GET /book/{book_id}/** : Hiển thị chi tiết sách và danh sách đánh giá.
+- **POST /add-review/{book_id}/** : Gửi đánh giá cho sách (rating 1-5 và comment).
 
-**Request:**
-```
-POST http://localhost:8001/api/customers/
-Content-Type: application/json
-
-{
-    "email": "customer@example.com",
-    "password": "password123",
-    "first_name": "John",
-    "last_name": "Doe",
-    "phone": "0987654321",
-    "address": "123 Main Street, Hanoi"
-}
-```
-
-**Response:**
-```json
-{
-    "customer": {
-        "id": 1,
-        "email": "customer@example.com",
-        "first_name": "John",
-        "last_name": "Doe",
-        "phone": "0987654321",
-        "address": "123 Main Street, Hanoi"
-    },
-    "message": "Customer registered successfully and cart created",
-    "cart_created": true
-}
-```
-
-**Note:** Automatically creates a cart for the customer.
-
-#### Customer Login
-**Full URL:** `http://localhost:8001/api/customers/login/`
-
-**Request:**
-```
-POST http://localhost:8001/api/customers/login/
-Content-Type: application/json
-
-{
-    "email": "customer@example.com",
-    "password": "password123"
-}
-```
-
-**Response:**
-```json
-{
-    "message": "Login successful",
-    "id": 1,
-    "customer_id": 1,
-    "email": "customer@example.com",
-    "first_name": "John",
-    "last_name": "Doe",
-    "phone": "0987654321",
-    "address": "123 Main Street, Hanoi"
-}
-```
-
-#### Get Customer Details
-**Full URL:** `http://localhost:8001/api/customers/{id}/`
-
-**Request:**
-```
-GET http://localhost:8001/api/customers/1/
-```
+**Admin Panel:**
+- **GET /admin-panel/** : Trang quản trị cho admin/manager/staff. Tổng hợp dữ liệu từ nhiều service.
+- **POST /admin/books/add/** : Thêm sách mới.
+- **POST /admin/books/{book_id}/edit/** : Cập nhật thông tin sách.
+- **POST /admin/books/{book_id}/delete/** : Xóa sách.
 
 ---
 
-### 2. Staff Service (Port 8002)
+## 2. Customer Service (Port 8001)
 
-#### Register Staff
-**Full URL:** `http://localhost:8002/api/staff/`
+Quản lý thông tin khách hàng và xác thực. Dữ liệu lưu trữ bằng SQLite.
 
-**Request:**
-```
-POST http://localhost:8002/api/staff/
-Content-Type: application/json
-
-{
-    "email": "staff@bookstore.com",
-    "password": "staff123",
-    "first_name": "Jane",
-    "last_name": "Manager",
-    "phone": "0123456789",
-    "role": "staff"
-}
-```
-
-#### Staff Login
-**Full URL:** `http://localhost:8002/api/staff/login/`
-
-**Request:**
-```
-POST http://localhost:8002/api/staff/login/
-Content-Type: application/json
-
-{
-    "email": "staff@bookstore.com",
-    "password": "staff123"
-}
-```
+- **POST /api/customers/** : Đăng ký tài khoản khách hàng mới. Hệ thống tự động hash password và tạo giỏ hàng.
+- **POST /api/customers/login/** : Đăng nhập với email và password.
+- **GET /api/customers/{id}/** : Lấy thông tin chi tiết khách hàng.
+- **GET /api/customers/** : Lấy danh sách tất cả khách hàng (dành cho admin).
+- **GET /health/** : Kiểm tra trạng thái service.
 
 ---
 
-### 3. Manager Service (Port 8003)
+## 3. Staff Service (Port 8002)
 
-#### Register Manager
-**Full URL:** `http://localhost:8003/api/managers/`
+Service quản lý nhân viên và quyền truy cập của staff.
 
-**Request:**
-```
-POST http://localhost:8003/api/managers/
-Content-Type: application/json
-
-{
-    "email": "manager@bookstore.com",
-    "password": "manager123",
-    "first_name": "Mike",
-    "last_name": "Johnson",
-    "phone": "0111222333",
-    "department": "Operations"
-}
-```
+- **POST /api/staff/** : Đăng ký tài khoản nhân viên mới.
+- **POST /api/staff/login/** : Đăng nhập cho nhân viên.
+- **GET /api/staff/** : Lấy danh sách nhân viên.
+- **GET /health/** : Kiểm tra trạng thái service.
 
 ---
 
-### 4. Book Service (Port 8004)
+## 4. Manager Service (Port 8003)
 
-#### Create Book (Staff Only)
-**Full URL:** `http://localhost:8004/api/books/`
+Service quản lý thông tin người quản lý và quyền admin.
 
-**Request:**
-```
-POST http://localhost:8004/api/books/
-Content-Type: application/json
-
-{
-    "title": "The Great Gatsby",
-    "author": "F. Scott Fitzgerald",
-    "isbn": "9780743273565",
-    "description": "A classic American novel set in the Jazz Age",
-    "price": 350000,
-    "stock_quantity": 100,
-    "category": "Fiction",
-    "created_by": 1
-}
-```
-
-#### Get All Books
-**Full URL:** `http://localhost:8004/api/books/`
-
-**Request:**
-```
-GET http://localhost:8004/api/books/
-```
-
-#### Get Book by ID
-**Full URL:** `http://localhost:8004/api/books/{id}/`
-
-**Request:**
-```
-GET http://localhost:8004/api/books/1/
-```
-
-#### Search Books
-**Full URL:** `http://localhost:8004/api/books/search/?q={query}`
-
-**Request:**
-```
-GET http://localhost:8004/api/books/search/?q=python
-GET http://localhost:8004/api/books/search/?q=gatsby
-```
-
-#### Get Books by Category
-**Full URL:** `http://localhost:8004/api/books/by_category/?category={category}`
-
-**Request:**
-```
-GET http://localhost:8004/api/books/by_category/?category=Programming
-GET http://localhost:8004/api/books/by_category/?category=Fiction
-```
-
-#### Update Book
-**Full URL:** `http://localhost:8004/api/books/{id}/`
-
-**Request:**
-```
-PUT http://localhost:8004/api/books/1/
-Content-Type: application/json
-
-{
-    "price": 320000,
-    "stock_quantity": 150
-}
-```
-
-#### Delete Book
-**Full URL:** `http://localhost:8004/api/books/{id}/`
-
-**Request:**
-```
-DELETE http://localhost:8004/api/books/1/
-```
+- **POST /api/managers/** : Đăng ký tài khoản quản lý mới.
+- **GET /api/managers/** : Lấy danh sách quản lý.
+- **GET /health/** : Kiểm tra trạng thái service.
 
 ---
 
-### 5. Catalog Service (Port 8005)
+## 5. Book Service (Port 8004)
 
-#### Browse Catalog
-**Full URL:** `http://localhost:8005/api/catalog/`
+Quản lý danh mục sách. Dữ liệu được lưu bằng in-memory dictionary.
 
-**Request:**
-```
-GET http://localhost:8005/api/catalog/
-```
-
-#### Search Catalog
-**Full URL:** `http://localhost:8005/api/catalog/search/?q={query}`
-
-**Request:**
-```
-GET http://localhost:8005/api/catalog/search/?q=python
-GET http://localhost:8005/api/catalog/search/?category=Programming
-```
-
-#### Get Book Details
-**Full URL:** `http://localhost:8005/api/catalog/{book_id}/`
-
-**Request:**
-```
-GET http://localhost:8005/api/catalog/1/
-```
+- **GET /api/books/** : Lấy danh sách tất cả sách.
+- **POST /api/books/** : Thêm sách mới (yêu cầu staff). Bao gồm title, author, isbn, description, price, stock_quantity, category.
+- **GET /api/books/{id}/** : Lấy thông tin chi tiết một cuốn sách.
+- **PUT /api/books/{id}/** : Cập nhật thông tin sách (partial update).
+- **DELETE /api/books/{id}/** : Xóa sách khỏi hệ thống.
+- **GET /api/books/search/?q={query}** : Tìm kiếm sách theo từ khóa.
+- **GET /api/books/by_category/?category={category}** : Lọc sách theo category.
+- **GET /health/** : Kiểm tra trạng thái service.
 
 ---
 
-### 6. Cart Service (Port 8006)
+## 6. Catalog Service (Port 8005)
 
-#### Get Customer Cart
-**Full URL:** `http://localhost:8006/api/carts/customer/{customer_id}/`
+Service hỗ trợ duyệt và tìm kiếm catalog sách.
 
-**Request:**
-```
-GET http://localhost:8006/api/carts/customer/1/
-```
-
-#### Add Item to Cart
-**Full URL:** `http://localhost:8006/api/items/`
-
-**Request:**
-```
-POST http://localhost:8006/api/items/
-Content-Type: application/json
-
-{
-    "customer_id": 1,
-    "book_id": 1,
-    "quantity": 2
-}
-```
-
-#### Update Cart Item
-**Full URL:** `http://localhost:8006/api/items/{item_id}/`
-
-**Request:**
-```
-PUT http://localhost:8006/api/items/1/
-Content-Type: application/json
-
-{
-    "quantity": 3
-}
-```
-
-#### Remove Item from Cart
-**Full URL:** `http://localhost:8006/api/items/{item_id}/`
-
-**Request:**
-```
-DELETE http://localhost:8006/api/items/1/
-```
-
-#### Clear Cart
-**Full URL:** `http://localhost:8006/api/carts/{customer_id}/clear/`
-
-**Request:**
-```
-DELETE http://localhost:8006/api/carts/1/clear/
-```
+- **GET /api/catalog/** : Duyệt danh mục sách.
+- **GET /api/catalog/search/?q={query}** : Tìm kiếm trong catalog theo từ khóa hoặc category.
+- **GET /api/catalog/{book_id}/** : Lấy chi tiết sách từ catalog.
+- **GET /health/** : Kiểm tra trạng thái service.
 
 ---
 
-### 7. Order Service (Port 8007)
+## 7. Cart Service (Port 8006)
 
-#### Create Order
-**Full URL:** `http://localhost:8007/api/orders/`
+Quản lý giỏ hàng của khách hàng. Dữ liệu lưu bằng in-memory dictionary.
 
-**Request:**
-```
-POST http://localhost:8007/api/orders/
-Content-Type: application/json
-
-{
-    "customer_id": 1,
-    "shipping_address": "123 Main Street, Hanoi, Vietnam",
-    "payment_method": "credit_card",
-    "shipping_method": "standard"
-}
-```
-
-**Payment Methods:** `credit_card`, `cash`, `bank_transfer`, `momo`, `vnpay`  
-**Shipping Methods:** `standard`, `express`, `same_day`
-
-**Response:**
-```json
-{
-    "id": 1,
-    "customer_id": 1,
-    "total_amount": 598000,
-    "shipping_address": "123 Main Street, Hanoi, Vietnam",
-    "payment_method": "credit_card",
-    "shipping_method": "standard",
-    "status": "confirmed",
-    "payment_id": 1,
-    "shipment_id": 1,
-    "created_at": "2026-03-10T10:00:00Z"
-}
-```
-
-**Note:** This automatically:
-- Creates order from cart items
-- Triggers payment processing
-- Creates shipment
-- Clears the cart
-
-#### Get Order Details
-**Full URL:** `http://localhost:8007/api/orders/{id}/`
-
-**Request:**
-```
-GET http://localhost:8007/api/orders/1/
-```
-
-#### Get Customer Orders
-**Full URL:** `http://localhost:8007/api/orders/customer/{customer_id}/`
-
-**Request:**
-```
-GET http://localhost:8007/api/orders/customer/1/
-```
+- **POST /api/carts/** : Tạo giỏ hàng trống cho khách hàng.
+- **GET /api/carts/customer/{customer_id}/** : Lấy toàn bộ sản phẩm trong giỏ hàng.
+- **POST /api/items/** : Thêm sách vào giỏ hàng. Service gọi Book Service để lấy thông tin sách.
+- **PUT /api/items/{item_id}/** : Cập nhật số lượng sản phẩm trong giỏ.
+- **DELETE /api/items/{item_id}/** : Xóa một sản phẩm khỏi giỏ hàng.
+- **DELETE /api/carts/{customer_id}/clear/** : Xóa toàn bộ giỏ hàng (thường sau khi checkout thành công).
+- **GET /health/** : Kiểm tra trạng thái service.
 
 ---
 
-### 8. Payment Service (Port 8008)
+## 8. Order Service (Port 8007)
 
-#### Process Payment
-**Full URL:** `http://localhost:8008/api/payments/`
+Điều phối quá trình tạo đơn hàng thông qua Saga Pattern.
 
-**Request:**
-```
-POST http://localhost:8008/api/payments/
-Content-Type: application/json
-
-{
-    "order_id": 1,
-    "customer_id": 1,
-    "amount": 598000,
-    "payment_method": "credit_card"
-}
-```
-
-#### Get Payment Status
-**Full URL:** `http://localhost:8008/api/payments/{id}/`
-
-**Request:**
-```
-GET http://localhost:8008/api/payments/1/
-```
+- **POST /api/orders/** : Tạo đơn hàng mới từ giỏ hàng. Quy trình bao gồm: tạo order PENDING, gọi Pay Service reserve, gọi Ship Service reserve. Nếu thành công chuyển sang CONFIRMED.
+- **GET /api/orders/** : Lấy danh sách đơn hàng, có thể filter theo customer_id.
+- **GET /api/orders/{id}/** : Lấy chi tiết đơn hàng.
+- **GET /api/orders/customer/{customer_id}/** : Lấy lịch sử đơn hàng của khách.
+- **GET /health/** : Kiểm tra trạng thái service.
 
 ---
 
-### 9. Shipping Service (Port 8009)
+## 9. Payment Service (Port 8008)
 
-#### Create Shipment
-**Full URL:** `http://localhost:8009/api/shipments/`
+Xử lý thanh toán trong Saga transaction.
 
-**Request:**
-```
-POST http://localhost:8009/api/shipments/
-Content-Type: application/json
+- **POST /api/payments/** : Xử lý thanh toán cho đơn hàng.
+- **POST /api/payments/reserve/** : Tạm giữ số tiền cho đơn hàng (được gọi trong Saga).
+- **POST /api/payments/confirm/** : Xác nhận thanh toán khi đơn hàng thành công.
+- **POST /api/payments/cancel/** : Hủy reservation khi đơn hàng thất bại.
+- **GET /api/payments/{id}/** : Kiểm tra trạng thái thanh toán.
+- **GET /health/** : Kiểm tra trạng thái service.
 
-{
-    "order_id": 1,
-    "customer_id": 1,
-    "shipping_address": "123 Main Street, Hanoi, Vietnam",
-    "shipping_method": "express"
-}
-```
+---
 
-#### Update Shipment Status
-**Full URL:** `http://localhost:8009/api/shipments/{id}/`
+## 10. Shipping Service (Port 8009)
 
-**Request:**
-```
-PUT http://localhost:8009/api/shipments/1/
-Content-Type: application/json
+Xử lý vận chuyển trong Saga transaction.
 
-{
-    "status": "shipped",
-    "tracking_number": "VN123456789",
-    "carrier": "Viettel Post"
-}
-```
+- **POST /api/shipments/** : Tạo lịch giao hàng mới.
+- **POST /api/shipments/reserve/** : Đặt chỗ vận chuyển cho đơn hàng (được gọi trong Saga).
+- **POST /api/shipments/confirm/** : Xác nhận giao hàng khi đơn hàng thành công.
+- **POST /api/shipments/cancel/** : Hủy vận chuyển khi đơn hàng thất bại.
+- **PUT /api/shipments/{id}/** : Cập nhật trạng thái vận chuyển (pending, processing, shipped, delivered, cancelled).
+- **GET /api/shipments/{id}/** : Kiểm tra trạng thái giao hàng.
+- **GET /health/** : Kiểm tra trạng thái service.
 
-**Status Values:** `pending`, `processing`, `shipped`, `delivered`, `cancelled`
+---
 
-#### Get Shipment Status
-**Full URL:** `http://localhost:8009/api/shipments/{id}/`
+## 11. Rating Service (Port 8010)
+
+Quản lý đánh giá và bình luận sách. Dữ liệu lưu bằng SQLite.
+
+- **GET /api/reviews/** : Lấy danh sách review, có thể lọc theo book_id.
+- **POST /api/reviews/** : Tạo đánh giá mới gồm book_id, customer_id, rating (1-5) và comment.
+- **GET /health/** : Kiểm tra trạng thái service.
+
+---
+
+## 12. Recommender Service (Port 8011)
+
+Service dự phòng cho hệ thống gợi ý sách bằng AI.
+
+- **GET /api/recommender/** : Endpoint placeholder cho chức năng gợi ý.
+- **GET /health/** : Kiểm tra trạng thái service.
 
 **Request:**
 ```

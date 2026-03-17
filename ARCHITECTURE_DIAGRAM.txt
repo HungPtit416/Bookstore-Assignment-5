@@ -1,0 +1,171 @@
+================================================================================
+        BOOKSTORE MICROSERVICES - ARCHITECTURE DIAGRAM
+================================================================================
+
+Browser/Client
+      |
+      v
+api-gateway:8000
+      |
+      +-------------------> customer-service:8001 -------> customer_db (SQLite)
+      |
+      +-------------------> staff-service:8002    -------> staff_db (SQLite)
+      |
+      +-------------------> manager-service:8003  -------> manager_db (SQLite)
+      |
+      +-------------------> book-service:8004     -------> books_dict (In-Memory)
+      |
+      +-------------------> catalog-service:8005  -------> (queries book-service)
+      |
+      +-------------------> cart-service:8006     -------> carts_dict (In-Memory)
+      |                                                         |
+      |                                                         +---> book-service:8004
+      |
+      +-------------------> order-service:8007    -------> orders_dict (In-Memory)
+      |                           |
+      |                           +--------------> cart-service:8006
+      |                           |
+      |                           +--------------> payment-service:8008 ----> payments_dict (In-Memory)
+      |                           |
+      |                           +--------------> shipping-service:8009 ---> shipments_dict (In-Memory)
+      |
+      +-------------------> rating-service:8010   -------> ratings_db (SQLite)
+      |
+      +-------------------> recommender-service:8011 -----> (AI placeholder)
+
+
+================================================================================
+        SAGA PATTERN - ORDER FLOW
+================================================================================
+
+1. Client ──> Gateway ──> Order Service: Create Order (PENDING)
+                              |
+2. Order ──> Cart Service: Get cart items
+                              |
+3. Order ──> Payment Service: POST /reserve (Reserve payment)
+                              |
+4. Order ──> Shipping Service: POST /reserve (Reserve shipment)
+                              |
+5. If all success:
+      Order Status ──> CONFIRMED
+      Order ──> Payment Service: POST /confirm
+      Order ──> Shipping Service: POST /confirm
+      Order ──> Cart Service: DELETE /clear
+                              |
+6. If any fails:
+      Order Status ──> FAILED
+      Order ──> Payment Service: POST /cancel
+      Order ──> Shipping Service: POST /cancel
+
+
+================================================================================
+        SERVICE PORTS SUMMARY
+================================================================================
+
+Port    Service                 Database Type       Storage
+────────────────────────────────────────────────────────────────────────────
+8000    API Gateway            Session             In-Memory
+8001    Customer Service       customer_db         SQLite
+8002    Staff Service          staff_db            SQLite  
+8003    Manager Service        manager_db          SQLite
+8004    Book Service           books_dict          In-Memory Dictionary
+8005    Catalog Service        -                   Proxies to Book Service
+8006    Cart Service           carts_dict          In-Memory Dictionary
+8007    Order Service          orders_dict         In-Memory Dictionary
+8008    Payment Service        payments_dict       In-Memory Dictionary
+8009    Shipping Service       shipments_dict      In-Memory Dictionary
+8010    Rating Service         ratings_db          SQLite
+8011    Recommender Service    -                   Placeholder for AI
+
+
+================================================================================
+        DATA FLOW - CUSTOMER JOURNEY
+================================================================================
+
+1. REGISTRATION
+   Browser ──> Gateway ──> Customer Service ──> Save to customer_db
+                              │
+                              └──> Cart Service: Auto-create cart
+
+2. LOGIN
+   Browser ──> Gateway ──> Customer Service ──> Verify credentials
+                              │
+                              └──> Gateway: Create session
+
+3. BROWSE BOOKS
+   Browser ──> Gateway ──> Book Service ──> Return books from memory
+
+4. ADD TO CART
+   Browser ──> Gateway ──> Cart Service ──> Store in carts_dict
+                              │
+                              └──> Book Service: Verify book exists
+
+5. CHECKOUT
+   Browser ──> Gateway ──> Order Service ──> SAGA TRANSACTION
+                              ├──> Cart: Get items
+                              ├──> Payment: Reserve → Confirm
+                              ├──> Shipping: Reserve → Confirm
+                              └──> Cart: Clear cart
+
+6. VIEW ORDERS
+   Browser ──> Gateway ──> Order Service ──> Return order history
+
+7. RATE BOOK
+   Browser ──> Gateway ──> Rating Service ──> Save to ratings_db
+
+
+================================================================================
+        ADMIN/STAFF OPERATIONS
+================================================================================
+
+1. STAFF LOGIN
+   Staff ──> Gateway ──> Staff Service ──> Verify staff credentials
+
+2. ADD BOOK
+   Staff ──> Gateway ──> Book Service ──> Store in books_dict
+
+3. EDIT BOOK
+   Staff ──> Gateway ──> Book Service ──> Update books_dict
+
+4. DELETE BOOK
+   Staff ──> Gateway ──> Book Service ──> Remove from books_dict
+
+5. VIEW ALL ORDERS
+   Admin ──> Gateway ──> Order Service ──> Return all orders
+
+6. VIEW ALL CUSTOMERS
+   Admin ──> Gateway ──> Customer Service ──> Query customer_db
+
+
+================================================================================
+        INTER-SERVICE COMMUNICATION
+================================================================================
+
+Service Dependencies (who calls who):
+
+┌─────────────────────┬──────────────────────────────────────────┐
+│ Service             │ Calls                                     │
+├─────────────────────┼──────────────────────────────────────────┤
+│ API Gateway         │ All services                             │
+│ Cart Service        │ Book Service                             │
+│ Order Service       │ Cart, Payment, Shipping                  │
+│ Catalog Service     │ Book Service                             │
+│ Customer Service    │ Cart Service (on registration)           │
+└─────────────────────┴──────────────────────────────────────────┘
+
+
+================================================================================
+        TECHNOLOGY STACK
+================================================================================
+
+Framework:          Django + Django REST Framework
+Gateway:            Django (Session-based authentication)
+API Protocol:       REST API
+Data Format:        JSON
+Databases:          SQLite (persistent) + In-Memory Dictionary
+Orchestration:      Docker Compose
+Saga Pattern:       Implemented in Order Service
+Port Range:         8000-8011
+
+
+================================================================================
