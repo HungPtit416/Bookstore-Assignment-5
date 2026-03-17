@@ -1,0 +1,21 @@
+sequenceDiagram
+autonumber
+actor User as Customer
+participant FE as Frontend
+participant GW as API Gateway
+participant CTS as cart-service
+participant BS as book-service
+participant CADB as cart_db
+
+User->>FE: Click Add to cart
+FE->>GW: POST /api/items/ {customer_id, book_id, quantity}
+GW->>CTS: Forward add item request
+CTS->>CADB: Get or create cart by customer_id
+CADB-->>CTS: Cart
+CTS->>BS: GET /api/books/{book_id}
+BS-->>CTS: Book detail + price
+CTS->>CADB: Insert/update CartItem
+CADB-->>CTS: Saved item
+CTS-->>GW: 201 cart snapshot + item
+GW-->>FE: Update cart badge/list
+FE-->>User: Show add-to-cart success

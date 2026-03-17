@@ -16,3 +16,8 @@ class ManagerSerializer(serializers.ModelSerializer):
             validated_data['password'].encode()
         ).hexdigest()
         return super().create(validated_data)
+
+
+class ManagerLoginSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField()

@@ -1,0 +1,25 @@
+sequenceDiagram
+autonumber
+actor Staff
+participant FE as Frontend/Admin UI
+participant GW as API Gateway
+participant STS as staff-service
+participant BS as book-service
+participant SDB as staff_db
+participant BDB as book_db
+
+Staff->>FE: Login with staff account
+FE->>GW: POST /api/staff/login/
+GW->>STS: Authenticate
+STS->>SDB: Verify credentials
+SDB-->>STS: Staff valid
+STS-->>GW: Login success
+GW-->>FE: Session/user info
+
+Staff->>FE: Create or update book
+FE->>GW: POST/PUT /api/books/
+GW->>BS: Forward CRUD request
+BS->>BDB: Persist changes
+BDB-->>BS: Saved book
+BS-->>GW: 200/201 response
+GW-->>FE: Update inventory UI

@@ -1,0 +1,40 @@
+sequenceDiagram
+autonumber
+actor User as Customer
+participant FE as Frontend
+participant GW as API Gateway
+participant OS as order-service
+participant ODB as order_db
+participant CTS as cart-service
+participant BS as book-service
+participant PS as pay-service
+participant SS as ship-service
+
+User->>FE: Click Place order
+FE->>GW: POST /api/orders/ {customer_id, address, payment_method, shipping_method}
+GW->>OS: Forward order request
+OS->>CTS: GET /api/carts/customer/{customer_id}
+CTS-->>OS: Cart items + total
+
+alt Cart empty
+OS-->>GW: 400 Cart is empty
+GW-->>FE: Show error
+else Cart has items
+OS->>ODB: Create Order(status=pending)
+loop For each cart item
+OS->>ODB: Create OrderItem
+OS->>BS: GET /api/books/{book_id}
+BS-->>OS: Current stock
+OS->>BS: PATCH /api/books/{book_id} {stock_quantity}
+end
+OS->>PS: POST /api/payments/
+PS-->>OS: Payment result
+OS->>SS: POST /api/shipments/
+SS-->>OS: Shipment result
+OS->>CTS: DELETE /api/clear/{customer_id}
+CTS-->>OS: Cart cleared
+OS->>ODB: Update order (payment_id, shipment_id, status=confirmed)
+OS-->>GW: 201 Created order
+GW-->>FE: Return order detail
+FE-->>User: Show order success
+end

@@ -1,0 +1,29 @@
+sequenceDiagram
+autonumber
+actor User as Customer
+participant FE as Frontend
+participant GW as API Gateway
+participant CAS as catalog-service
+participant BS as book-service
+participant RS as comment-rate-service
+participant RAS as recommender-ai-service
+
+User->>FE: Open home/search page
+FE->>GW: GET /api/catalog/ or /api/catalog/search/
+GW->>CAS: Forward catalog request
+CAS->>BS: GET /api/books/ or search endpoint
+BS-->>CAS: Book list
+CAS-->>GW: Aggregated catalog
+GW-->>FE: Render books
+
+User->>FE: Open book detail
+FE->>GW: GET /api/ratings/book/{book_id}
+GW->>RS: Fetch rating stats
+RS-->>GW: Ratings + average
+GW-->>FE: Show reviews
+
+FE->>GW: GET /api/recommendations/customer/{customer_id}
+GW->>RAS: Request personalized recommendations
+RAS->>BS: Query book metadata
+RAS-->>GW: Recommended books
+GW-->>FE: Show recommendation section

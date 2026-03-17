@@ -1,0 +1,22 @@
+sequenceDiagram
+autonumber
+actor User as Customer
+participant FE as Frontend
+participant GW as API Gateway
+participant CS as customer-service
+participant CTS as cart-service
+participant CDB as customer_db
+participant CADB as cart_db
+
+User->>FE: Submit register form
+FE->>GW: POST /api/customers/
+GW->>CS: Forward register payload
+CS->>CDB: Create customer
+CDB-->>CS: customer_id
+CS->>CTS: POST /api/carts/ {customer_id}
+CTS->>CADB: Create cart
+CADB-->>CTS: cart created
+CTS-->>CS: 201 Created
+CS-->>GW: 201 + customer + cart_created=true
+GW-->>FE: Return response
+FE-->>User: Show success + auto cart created

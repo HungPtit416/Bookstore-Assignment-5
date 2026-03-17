@@ -20,10 +20,12 @@
                 <button id="btn-orders" class="nav-btn">Đơn hàng</button>
                 <!-- Staff nav items (hidden by default) -->
                 <button id="btn-staff-books" class="nav-btn" style="display: none;">Quản lý sách</button>
+                <button id="btn-manager-dashboard" class="nav-btn" style="display: none;">Manager</button>
                 <div id="user-section">
                     <button id="btn-login" class="btn-primary">Đăng nhập</button>
                     <button id="btn-register" class="btn-secondary">Đăng ký</button>
                     <button id="btn-staff-login" class="btn-secondary">Staff Login</button>
+                    <button id="btn-manager-login" class="btn-secondary">Manager Login</button>
                     <div id="user-info" style="display: none;">
                         <span id="user-name"></span>
                         <button id="btn-logout" class="btn-secondary">Đăng xuất</button>
@@ -40,7 +42,11 @@
                 <h2>Danh sách sách</h2>
                 <div class="search-box">
                     <input type="text" id="search-input" placeholder="Tìm kiếm sách...">
+                    <select id="category-filter">
+                        <option value="">Tất cả thể loại</option>
+                    </select>
                     <button id="btn-search" class="btn-primary">Tìm</button>
+                    <button id="btn-reset-filter" class="btn-secondary">Đặt lại</button>
                 </div>
             </div>
             <div id="books-loading" class="loading">Đang tải...</div>
@@ -81,6 +87,17 @@
             </div>
             <div id="staff-books-loading" class="loading" style="display: none;">Đang tải...</div>
             <div id="staff-books-list" class="books-grid"></div>
+        </section>
+
+        <!-- Manager Dashboard Section -->
+        <section id="manager-dashboard-section" class="section">
+            <div class="header-section">
+                <h2>Manager Dashboard</h2>
+                <button id="btn-refresh-managers" class="btn-secondary">Làm mới</button>
+            </div>
+            <div id="manager-stats" class="manager-stats"></div>
+            <div id="manager-loading" class="loading" style="display: none;">Đang tải dữ liệu manager...</div>
+            <div id="manager-list"></div>
         </section>
     </div>
 
@@ -200,6 +217,26 @@
                 </div>
                 <button type="submit" class="btn-primary btn-large">Đăng nhập</button>
                 <div id="staff-login-error" class="error-message"></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Manager Login Modal -->
+    <div id="manager-login-modal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>Đăng nhập Manager</h2>
+            <form id="manager-login-form">
+                <div class="form-group">
+                    <label>Email:</label>
+                    <input type="email" id="manager-login-email" required>
+                </div>
+                <div class="form-group">
+                    <label>Mật khẩu:</label>
+                    <input type="password" id="manager-login-password" required>
+                </div>
+                <button type="submit" class="btn-primary btn-large">Đăng nhập</button>
+                <div id="manager-login-error" class="error-message"></div>
             </form>
         </div>
     </div>

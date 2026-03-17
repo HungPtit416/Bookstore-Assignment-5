@@ -2,13 +2,16 @@
 // Customer Service directly (for registration/login)
 const CUSTOMER_API_URL = 'http://localhost:8001/api';
 const STAFF_API_URL = 'http://localhost:8002/api';
+const MANAGER_API_URL = 'http://localhost:8003/api';
 const BOOK_API_URL = 'http://localhost:8004/api';
+const CATALOG_API_URL = 'http://localhost:8005/api';
 // Other services
 const API_BASE_URL = 'http://localhost:8000/api';
 
 // State Management
 let currentUser = null;
 let currentStaff = null;
+let currentManager = null;
 let currentCart = [];
 let allBooks = [];
 
@@ -24,8 +27,12 @@ function initializeApp() {
     // Load user from localStorage
     const savedUser = localStorage.getItem('user');
     const savedStaff = localStorage.getItem('staff');
+    const savedManager = localStorage.getItem('manager');
     
-    if (savedStaff) {
+    if (savedManager) {
+        currentManager = JSON.parse(savedManager);
+        updateUIForLoggedInManager();
+    } else if (savedStaff) {
         currentStaff = JSON.parse(savedStaff);
         updateUIForLoggedInStaff();
     } else if (savedUser) {
@@ -49,11 +56,16 @@ function setupEventListeners() {
         showSection('staff-books');
         loadStaffBooks();
     });
+    document.getElementById('btn-manager-dashboard').addEventListener('click', () => {
+        showSection('manager-dashboard');
+        loadManagerDashboard();
+    });
 
     // Auth buttons
     document.getElementById('btn-login').addEventListener('click', () => showModal('login-modal'));
     document.getElementById('btn-register').addEventListener('click', () => showModal('register-modal'));
     document.getElementById('btn-staff-login').addEventListener('click', () => showModal('staff-login-modal'));
+    document.getElementById('btn-manager-login').addEventListener('click', () => showModal('manager-login-modal'));
     document.getElementById('btn-logout').addEventListener('click', logout);
     document.getElementById('btn-add-book').addEventListener('click', () => showAddBookModal());
 
@@ -61,6 +73,7 @@ function setupEventListeners() {
     document.getElementById('login-form').addEventListener('submit', handleLogin);
     document.getElementById('register-form').addEventListener('submit', handleRegister);
     document.getElementById('staff-login-form').addEventListener('submit', handleStaffLogin);
+    document.getElementById('manager-login-form').addEventListener('submit', handleManagerLogin);
     document.getElementById('checkout-form').addEventListener('submit', handleCheckoutSubmit);
     document.getElementById('book-form').addEventListener('submit', handleBookFormSubmit);
 
@@ -69,6 +82,9 @@ function setupEventListeners() {
     document.getElementById('search-input').addEventListener('keypress', (e) => {
         if (e.key === 'Enter') searchBooks();
     });
+    document.getElementById('category-filter').addEventListener('change', searchBooks);
+    document.getElementById('btn-reset-filter').addEventListener('click', resetHomeFilters);
+    document.getElementById('btn-refresh-managers').addEventListener('click', loadManagerDashboard);
 
     // Checkout
     document.getElementById('btn-checkout').addEventListener('click', openCheckoutModal);
@@ -116,7 +132,9 @@ function updateUIForLoggedInUser() {
     document.getElementById('btn-login').style.display = 'none';
     document.getElementById('btn-register').style.display = 'none';
     document.getElementById('btn-staff-login').style.display = 'none';
+    document.getElementById('btn-manager-login').style.display = 'none';
     document.getElementById('user-info').style.display = 'flex';
+    document.getElementById('btn-manager-dashboard').style.display = 'none';
     const displayName = currentUser.first_name 
         ? `${currentUser.first_name} ${currentUser.last_name}` 
         : currentUser.name || currentUser.email;
@@ -127,6 +145,7 @@ function updateUIForLoggedInStaff() {
     document.getElementById('btn-login').style.display = 'none';
     document.getElementById('btn-register').style.display = 'none';
     document.getElementById('btn-staff-login').style.display = 'none';
+    document.getElementById('btn-manager-login').style.display = 'none';
     document.getElementById('user-info').style.display = 'flex';
     
     // Hide customer nav items
@@ -135,6 +154,7 @@ function updateUIForLoggedInStaff() {
     
     // Show staff nav items
     document.getElementById('btn-staff-books').style.display = 'block';
+    document.getElementById('btn-manager-dashboard').style.display = 'none';
     
     const displayName = currentStaff.first_name 
         ? `Staff: ${currentStaff.first_name} ${currentStaff.last_name}` 
@@ -146,10 +166,35 @@ function updateUIForLoggedInStaff() {
     loadStaffBooks();
 }
 
+function updateUIForLoggedInManager() {
+    document.getElementById('btn-login').style.display = 'none';
+    document.getElementById('btn-register').style.display = 'none';
+    document.getElementById('btn-staff-login').style.display = 'none';
+    document.getElementById('btn-manager-login').style.display = 'none';
+    document.getElementById('user-info').style.display = 'flex';
+
+    // Hide customer/staff specific nav items
+    document.getElementById('btn-cart').style.display = 'none';
+    document.getElementById('btn-orders').style.display = 'none';
+    document.getElementById('btn-staff-books').style.display = 'none';
+
+    // Show manager-specific nav
+    document.getElementById('btn-manager-dashboard').style.display = 'block';
+
+    const displayName = currentManager.first_name
+        ? `Manager: ${currentManager.first_name} ${currentManager.last_name}`
+        : `Manager: ${currentManager.email}`;
+    document.getElementById('user-name').textContent = displayName;
+
+    showSection('manager-dashboard');
+    loadManagerDashboard();
+}
+
 function updateUIForLoggedOutUser() {
     document.getElementById('btn-login').style.display = 'block';
     document.getElementById('btn-register').style.display = 'block';
     document.getElementById('btn-staff-login').style.display = 'block';
+    document.getElementById('btn-manager-login').style.display = 'block';
     document.getElementById('user-info').style.display = 'none';
     
     // Show customer nav items
@@ -158,6 +203,7 @@ function updateUIForLoggedOutUser() {
     
     // Hide staff nav items
     document.getElementById('btn-staff-books').style.display = 'none';
+    document.getElementById('btn-manager-dashboard').style.display = 'none';
 }
 
 async function handleLogin(e) {
@@ -249,8 +295,10 @@ async function handleRegister(e) {
 function logout() {
     currentUser = null;
     currentStaff = null;
+    currentManager = null;
     localStorage.removeItem('user');
     localStorage.removeItem('staff');
+    localStorage.removeItem('manager');
     currentCart = [];
     updateUIForLoggedOutUser();
     updateCartCount();
@@ -268,9 +316,11 @@ async function loadBooks() {
     booksList.innerHTML = '';
 
     try {
-        const response = await fetch(`${API_BASE_URL}/books/`);
+        const response = await fetch(`${CATALOG_API_URL}/catalog/`);
         if (response.ok) {
-            allBooks = await response.json();
+            const payload = await response.json();
+            allBooks = payload.catalog || [];
+            renderCategoryFilterOptions(allBooks);
             displayBooks(allBooks);
         } else {
             // Show error message
@@ -320,12 +370,59 @@ function createBookCard(book) {
 }
 
 function searchBooks() {
-    const query = document.getElementById('search-input').value.toLowerCase();
-    const filtered = allBooks.filter(book => 
-        book.title.toLowerCase().includes(query) ||
-        book.author.toLowerCase().includes(query)
-    );
-    displayBooks(filtered);
+    const query = document.getElementById('search-input').value.trim();
+    const category = document.getElementById('category-filter').value;
+    searchCatalog(query, category);
+}
+
+function renderCategoryFilterOptions(books) {
+    const categoryFilter = document.getElementById('category-filter');
+    const uniqueCategories = [...new Set((books || []).map(book => book.category).filter(Boolean))].sort();
+    categoryFilter.innerHTML = '<option value="">Tất cả thể loại</option>';
+    uniqueCategories.forEach(category => {
+        const option = document.createElement('option');
+        option.value = category;
+        option.textContent = category;
+        categoryFilter.appendChild(option);
+    });
+}
+
+async function searchCatalog(query, category) {
+    const loading = document.getElementById('books-loading');
+    const booksList = document.getElementById('books-list');
+
+    loading.style.display = 'block';
+    booksList.innerHTML = '';
+
+    try {
+        let url = `${CATALOG_API_URL}/catalog/`;
+        if (query) {
+            url = `${CATALOG_API_URL}/catalog/search/?q=${encodeURIComponent(query)}`;
+        } else if (category) {
+            url = `${CATALOG_API_URL}/catalog/search/?category=${encodeURIComponent(category)}`;
+        }
+
+        const response = await fetch(url);
+        if (!response.ok) {
+            throw new Error('Failed to search catalog');
+        }
+
+        const payload = await response.json();
+        const books = payload.catalog || payload.results || [];
+        const filteredBooks = category ? books.filter(book => (book.category || '') === category) : books;
+        displayBooks(filteredBooks);
+    } catch (error) {
+        console.error('Catalog search error:', error);
+        booksList.innerHTML = '<div class="error-message">Lỗi tìm kiếm catalog</div>';
+    } finally {
+        loading.style.display = 'none';
+    }
+}
+
+function resetHomeFilters() {
+    document.getElementById('search-input').value = '';
+    document.getElementById('category-filter').value = '';
+    loadBooks();
 }
 
 async function viewBookDetail(bookId) {
@@ -941,6 +1038,94 @@ async function handleStaffLogin(e) {
     } catch (error) {
         console.error('Staff login error:', error);
         showError('staff-login-error', 'Không thể kết nối đến máy chủ');
+    }
+}
+
+async function handleManagerLogin(e) {
+    e.preventDefault();
+    const email = document.getElementById('manager-login-email').value;
+    const password = document.getElementById('manager-login-password').value;
+
+    try {
+        const response = await fetch(`${MANAGER_API_URL}/managers/login/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ email, password })
+        });
+
+        if (!response.ok) {
+            throw new Error('Invalid manager credentials');
+        }
+
+        const data = await response.json();
+        currentManager = data;
+        localStorage.setItem('manager', JSON.stringify(data));
+        document.getElementById('manager-login-modal').classList.remove('show');
+        updateUIForLoggedInManager();
+        showNotification('Đăng nhập Manager thành công!', 'success');
+    } catch (error) {
+        console.error('Manager login error:', error);
+        showError('manager-login-error', 'Đăng nhập manager thất bại');
+    }
+}
+
+async function loadManagerDashboard() {
+    if (!currentManager) {
+        showNotification('Vui lòng đăng nhập manager', 'warning');
+        return;
+    }
+
+    const loading = document.getElementById('manager-loading');
+    const managerList = document.getElementById('manager-list');
+    const managerStats = document.getElementById('manager-stats');
+
+    loading.style.display = 'block';
+    managerList.innerHTML = '';
+
+    try {
+        const [managersRes, catalogRes, customersRes, staffRes] = await Promise.all([
+            fetch(`${MANAGER_API_URL}/managers/`),
+            fetch(`${CATALOG_API_URL}/catalog/`),
+            fetch(`${CUSTOMER_API_URL}/customers/`),
+            fetch(`${STAFF_API_URL}/staff/`)
+        ]);
+
+        const managers = managersRes.ok ? await managersRes.json() : [];
+        const catalogPayload = catalogRes.ok ? await catalogRes.json() : { catalog: [] };
+        const customers = customersRes.ok ? await customersRes.json() : [];
+        const staffs = staffRes.ok ? await staffRes.json() : [];
+        const catalogBooks = catalogPayload.catalog || [];
+
+        managerStats.innerHTML = `
+            <div class="stats-card"><strong>Tổng sách:</strong> ${catalogBooks.length}</div>
+            <div class="stats-card"><strong>Tổng user:</strong> ${customers.length}</div>
+            <div class="stats-card"><strong>Tổng staff:</strong> ${staffs.length}</div>
+            <div class="stats-card"><strong>Tổng managers:</strong> ${managers.length}</div>
+            <div class="stats-card"><strong>Manager hiện tại:</strong> ${currentManager.email}</div>
+        `;
+
+        if (managers.length === 0) {
+            managerList.innerHTML = '<div class="empty-state"><p>Chưa có manager nào</p></div>';
+        } else {
+            managerList.innerHTML = managers.map(manager => `
+                <div class="order-card">
+                    <div class="order-header">
+                        <div>
+                            <div class="order-id">#${manager.id} - ${manager.first_name} ${manager.last_name}</div>
+                            <div style="color: var(--secondary-color); margin-top: 0.25rem;">${manager.email}</div>
+                        </div>
+                        <div class="order-status confirmed">${manager.department || 'General'}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+    } catch (error) {
+        console.error('Manager dashboard error:', error);
+        managerList.innerHTML = '<div class="error-message">Không tải được dashboard manager</div>';
+    } finally {
+        loading.style.display = 'none';
     }
 }
 

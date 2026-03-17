@@ -1,0 +1,16 @@
+sequenceDiagram
+autonumber
+actor Customer
+participant FE as Frontend
+participant GW as API Gateway
+participant RS as comment-rate-service
+participant RDB as rating_db
+
+Customer->>FE: Submit rating/comment
+FE->>GW: POST /api/ratings/ {customer_id, book_id, score, comment}
+GW->>RS: Forward rating request
+RS->>RDB: Create or update rating
+RDB-->>RS: Stored rating
+RS-->>GW: 201/200 with rating data
+GW-->>FE: Return rating result
+FE-->>Customer: Show updated review and stats
